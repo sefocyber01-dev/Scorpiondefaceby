@@ -1,0 +1,105 @@
+<!doctype html>
+
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Sanalcı Web — Demo</title>
+  <style>
+    :root{--bg:#0b0f12;--panel:#071014;--accent:#39ff14;--muted:#90a2a6}
+    html,body{height:100%;margin:0;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, 'Roboto Mono', monospace;background:linear-gradient(180deg,#020407 0%, #061018 100%);color:var(--accent)}
+    .wrap{max-width:980px;margin:36px auto;padding:24px;border-radius:10px;background:rgba(2,6,8,0.6);box-shadow:0 10px 30px rgba(0,0,0,0.6)}
+    h1{font-size:20px;margin:0 0 8px}
+    p{color:var(--muted);margin:0 0 18px}
+    .terminal{background:var(--panel);padding:18px;border-radius:8px;min-height:160px;position:relative;overflow:hidden}
+    .type{white-space:pre-wrap;line-height:1.45}
+    .status{position:absolute;right:12px;top:12px;font-size:12px;color:var(--muted)}
+    .controls{display:flex;gap:10px;margin-top:14px}
+    .btn{background:transparent;border:1px solid rgba(57,255,20,0.12);padding:8px 12px;border-radius:6px;color:var(--accent);cursor:pointer}
+    .upload-area{margin-top:14px;padding:16px;border:1px dashed rgba(57,255,20,0.12);border-radius:8px;text-align:center;color:var(--muted)}
+    .upload-area.drag{border-style:solid}
+    input[type=file]{display:none}
+    .filelist{margin-top:12px}
+    .file-item{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:6px;background:rgba(255,255,255,0.02);margin-bottom:8px;color:var(--muted)}
+    a.link{color:var(--accent);text-decoration:none;font-size:13px}
+    .onion{display:inline-block;margin-left:6px;background:#04221b;padding:4px 8px;border-radius:6px;color:#7fffd4;font-size:12px}
+    footer{margin-top:16px;color:var(--muted);font-size:13px}
+    @media (max-width:600px){.wrap{margin:10px;padding:12px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Sanalcı Web — Demo (yerel)</h1>
+    <p>Selam ben Sefo yani Sanal lakabıyla Scorpion şimdi size anlatıcağım "web" üç ana parçaya ayrılır: <strong>Surface Web</strong>, <strong>Deep Web</strong>, <strong>Dark Web</strong>. Aşağıda bunun görsel, bir yerel demo'su var — gerçek erişim veya yasa dışı içerik sağlamaz.</p><div class="terminal">
+  <div class="status">status: idle</div>
+  <div id="type" class="type"></div>
+</div>
+
+<div class="controls">
+  <label class="btn" id="pickBtn">Dosya Seç / Upload</label>
+  <label class="btn" id="dropBtn">Sürükle-Bırak Aktif</label>
+  <input id="fileInput" type="file" multiple />
+</div>
+
+<div id="uploadArea" class="upload-area">Dosyaları buraya sürükle veya <strong>Dosya Seç</strong> butonuna tıkla.</div>
+
+<div class="filelist" id="fileList"></div>
+
+<footer>
+  <small>Bu sadece bir <em>demo</em>. Gerçek dark web erişimi veya yasa dışı rehberlik vermez. Kaydet: dosyalar tarayıcı tarafında blob URL ile gösterilir — sunucuya gitmez.</small>
+</footer>
+
+  </div>  <script>
+    const lines = [
+      '>> surface web: arama motorlarında çıkan, herkese açık siteler',
+      '>> deep web: indekslenmeyen, oturum açma gerektiren veya veritabanı içeriği',
+      '>> dark web: anonim ağlar (Tor, I2P). .onion adresleri özel ağlardadır',
+      '\nDemo: dosya seçip "upload" diye gösterin. Bu yerel bir simülasyondur.'
+    ];
+    const el = document.getElementById('type');
+    let li=0, ci=0;
+    function typeNext(){
+      if(li>=lines.length) return;
+      const cur = lines[li];
+      el.textContent = el.textContent + cur[ci++] || '';
+      if(ci<cur.length){ setTimeout(typeNext, 18 + Math.random()*30); }
+      else { el.textContent += '\n'; li++; ci=0; setTimeout(typeNext, 300); }
+    }
+    typeNext();
+
+    const pickBtn = document.getElementById('pickBtn');
+    const fileInput = document.getElementById('fileInput');
+    const uploadArea = document.getElementById('uploadArea');
+    const fileList = document.getElementById('fileList');
+    const status = document.querySelector('.status');
+
+    pickBtn.addEventListener('click',()=>fileInput.click());
+    fileInput.addEventListener('change',e=>handleFiles(e.target.files));
+
+    ['dragenter','dragover'].forEach(evt=>{
+      uploadArea.addEventListener(evt,e=>{e.preventDefault();uploadArea.classList.add('drag');status.textContent='status: drop to upload';});
+    });
+    ['dragleave','drop'].forEach(evt=>{
+      uploadArea.addEventListener(evt,e=>{e.preventDefault();uploadArea.classList.remove('drag');status.textContent='status: idle';});
+    });
+    uploadArea.addEventListener('drop',e=>{ if(e.dataTransfer.files) handleFiles(e.dataTransfer.files); });
+
+    function handleFiles(list){
+      const arr = Array.from(list);
+      arr.forEach(f=>{
+        const id = 'f'+Math.random().toString(16).slice(2,8);
+        const blobUrl = URL.createObjectURL(f);
+        const item = document.createElement('div'); item.className='file-item';
+        item.innerHTML = `<div><strong>${escapeHtml(f.name)}</strong> <span style="color:var(--muted);font-size:12px">(${Math.round(f.size/1024)} KB)</span></div>
+                          <div>
+                            <a class="link" href="${blobUrl}" download="${escapeHtml(f.name)}">Download</a>
+                            <span class="onion">${fakeOnion()}</span>
+                          </div>`;
+        fileList.prepend(item);
+      });
+      status.textContent = 'status: '+arr.length+' file(s) handled (local demo)';
+    }
+    function escapeHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+    function fakeOnion(){ const parts = []; for(let i=0;i<16;i++) parts.push(Math.random().toString(36)[2]||'a'); return parts.join('')+'.onion'; }
+  </script></body>
+</html>
